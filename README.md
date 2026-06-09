@@ -65,8 +65,8 @@ Para ejecutar este proyecto en tu entorno local, asegúrate de tener instalado [
 
 1. **Clonar el Repositorio:**
    ```bash
-   git clone <url-del-repositorio>
-   cd wifi-demo
+   git clone https://github.com/Alanedberg/m-dulo_de_conectividad_ionic.git
+cd m-dulo_de_conectividad_ionic
    ```
 
 2. **Instalar Dependencias:**
