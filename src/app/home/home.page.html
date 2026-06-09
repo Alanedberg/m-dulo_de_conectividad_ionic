@@ -1,20 +1,188 @@
 <ion-header [translucent]="true">
-  <ion-toolbar>
-    <ion-title>
-      Blank
+  <ion-toolbar class="custom-toolbar">
+    <ion-title class="main-title">
+      Detector de Estado de Red
     </ion-title>
+
+    <!-- Indicador de Red -->
+    <ion-buttons slot="end">
+      <ion-badge [color]="isOnline ? 'success' : 'danger'" class="status-badge animated-pulse">
+        <ion-icon [name]="isOnline ? 'wifi-outline' : 'cloud-offline-outline'" class="badge-icon"></ion-icon>
+        {{ isOnline ? 'Conectado' : 'Desconectado' }}
+      </ion-badge>
+    </ion-buttons>
   </ion-toolbar>
 </ion-header>
 
-<ion-content [fullscreen]="true">
-  <ion-header collapse="condense">
-    <ion-toolbar>
-      <ion-title size="large">Blank</ion-title>
-    </ion-toolbar>
-  </ion-header>
+<ion-content [fullscreen]="true" class="ion-padding custom-content">
 
-  <div id="container">
-    <strong>Ready to create an app?</strong>
-    <p>Start with Ionic <a target="_blank" rel="noopener noreferrer" href="https://ionicframework.com/docs/components">UI Components</a></p>
+  <!-- indicar sincronización -->
+  @if (isSyncing) {
+  <div class="syncing-indicator">
+    <ion-progress-bar type="indeterminate" color="primary"></ion-progress-bar>
+    <div class="syncing-text">Sincronizando registros con el servidor...</div>
   </div>
+  }
+
+  <ion-grid>
+    <ion-row>
+
+      <!-- Panel de Control y Formulario -->
+      <ion-col size="12" size-md="6">
+        <ion-card class="glass-card">
+          <ion-card-header>
+            <ion-card-title class="card-title">
+              <ion-icon name="save-outline" color="primary"></ion-icon>
+              Guardar Registro
+            </ion-card-title>
+          </ion-card-header>
+
+          <ion-card-content>
+            <form (ngSubmit)="guardar()" class="form-container">
+              <ion-item lines="none" class="custom-item">
+                <ion-input label="Nombre del registro" labelPlacement="stacked" [(ngModel)]="nombreInput" name="nombre"
+                  placeholder="Ej. Registro de campo A" required class="custom-input">
+                </ion-input>
+              </ion-item>
+
+              <ion-button expand="block" type="submit" class="gradient-button ion-margin-top">
+                <ion-icon name="save-outline" slot="start"></ion-icon>
+                Guardar
+              </ion-button>
+            </form>
+          </ion-card-content>
+        </ion-card>
+
+        <!-- Acciones del Sistema -->
+        <ion-card class="glass-card ion-margin-top">
+          <ion-card-header>
+            <ion-card-title class="card-title">
+              <ion-icon name="sync-outline" color="secondary"></ion-icon>
+              Control de Red
+            </ion-card-title>
+          </ion-card-header>
+          <ion-card-content class="actions-content">
+            <div class="network-status-box" [class.online-box]="isOnline" [class.offline-box]="!isOnline">
+              <div class="status-header">
+                <ion-icon [name]="isOnline ? 'wifi-outline' : 'cloud-offline-outline'"></ion-icon>
+                <span>Estado: <strong>{{ isOnline ? 'CONECTADO' : 'DESCONECTADO' }}</strong></span>
+              </div>
+            </div>
+
+            <div class="buttons-row ion-margin-top">
+              <ion-button fill="outline" color="secondary" (click)="forzarSincronizacion()"
+                [disabled]="!isOnline || pendientes.length === 0" class="action-btn">
+                <ion-icon name="sync-outline" slot="start"></ion-icon>
+                Sincronizar
+              </ion-button>
+
+              <ion-button fill="clear" color="danger" (click)="limpiarColaLocal()" [disabled]="pendientes.length === 0"
+                class="action-btn">
+                <ion-icon name="trash-outline" slot="start"></ion-icon>
+                Limpiar Cola
+              </ion-button>
+            </div>
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+
+      <!-- Cola Local e Historial -->
+      <ion-col size="12" size-md="6">
+
+        <!-- Cola Local de Pendientes -->
+        <ion-card class="glass-card">
+          <ion-card-header class="header-with-badge">
+            <ion-card-title class="card-title">
+              <ion-icon name="save-outline" color="warning"></ion-icon>
+              Cola Local (Pendientes)
+            </ion-card-title>
+            <ion-badge color="warning">{{ pendientes.length }}</ion-badge>
+          </ion-card-header>
+
+          <ion-card-content>
+            @if (pendientes.length === 0) {
+            <div class="empty-state">
+              <ion-icon name="cloud-done-outline" class="empty-icon" color="medium"></ion-icon>
+              <p>No hay registros pendientes localmente.</p>
+            </div>
+            } @else {
+            <ion-list lines="full" class="transparent-list">
+              @for (item of pendientes; track item.fecha) {
+              <ion-item class="transparent-item">
+                <ion-label>
+                  <h3>{{ item.nombre }}</h3>
+                  <p>Registrado: {{ item.fecha | date:'short' }}</p>
+                </ion-label>
+                <ion-badge color="warning" slot="end">Pendiente</ion-badge>
+              </ion-item>
+              }
+            </ion-list>
+            }
+          </ion-card-content>
+        </ion-card>
+
+        <!-- Historial en Servidor (Sincronizados) -->
+        <ion-card class="glass-card ion-margin-top">
+          <ion-card-header class="header-with-badge">
+            <ion-card-title class="card-title">
+              <ion-icon name="cloud-done-outline" color="success"></ion-icon>
+              Historial Sincronizado
+            </ion-card-title>
+            <ion-badge color="success">{{ sincronizados.length }}</ion-badge>
+          </ion-card-header>
+
+          <ion-card-content>
+            @if (sincronizados.length === 0) {
+            <div class="empty-state">
+              <ion-icon name="wifi-outline" class="empty-icon" color="medium"></ion-icon>
+              <p>No se han enviado registros en esta sesión.</p>
+            </div>
+            } @else {
+            <ion-list lines="full" class="transparent-list">
+              @for (item of sincronizados; track item.fechaSync) {
+              <ion-item class="transparent-item">
+                <ion-label>
+                  <h3>{{ item.nombre }}</h3>
+                  <p>Sincronizado: {{ item.fechaSync | date:'mediumTime' }}</p>
+                </ion-label>
+                <ion-badge color="success" slot="end">Enviado</ion-badge>
+              </ion-item>
+              }
+            </ion-list>
+            }
+          </ion-card-content>
+        </ion-card>
+
+      </ion-col>
+    </ion-row>
+  </ion-grid>
+
+  <!-- Notificaciones  dinámicas -->
+  <ion-toast [isOpen]="isToastOpen" [message]="toastMessage" [duration]="3000" [color]="toastColor" [icon]="toastIcon"
+    (didDismiss)="setOpenToast(false)">
+  </ion-toast>
+
 </ion-content>
+
+<ion-footer>
+  <ion-tab-bar class="custom-tab-bar">
+    <ion-tab-button tab="inicio" selected="true" class="custom-tab-btn">
+      <ion-icon name="home-outline"></ion-icon>
+      <ion-label>Inicio</ion-label>
+    </ion-tab-button>
+    <ion-tab-button tab="registros" class="custom-tab-btn">
+      <ion-icon name="list-outline"></ion-icon>
+      <ion-label>Registros</ion-label>
+    </ion-tab-button>
+    <ion-tab-button tab="ajustes" class="custom-tab-btn">
+      <ion-icon name="settings-outline"></ion-icon>
+      <ion-label>Ajustes</ion-label>
+    </ion-tab-button>
+  </ion-tab-bar>
+
+  <ion-toolbar class="custom-footer-toolbar">
+    <div class="footer-content">
+      Desarrollado por Alan Edberg Cabrera | Asignación IV
+    </div>
+  </ion-toolbar>
+</ion-footer>
